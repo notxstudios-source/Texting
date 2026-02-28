@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lumina • Messages</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap');
+        body { font-family: 'Inter', system-ui; }
+        .logo-font { font-family: 'Space Grotesk', sans-serif; letter-spacing: -3px; }
+        
+        .glow-text { text-shadow: 0 0 20px #67e8f9, 0 0 40px #a855f7, 0 0 80px #67e8f9; }
+        .orb { background: radial-gradient(circle at 30% 30%, #67e8f9, #a855f7 50%, transparent 80%); box-shadow: 0 0 60px #67e8f9, 0 0 120px #a855f7; }
+        
+        .chat-scroll { scrollbar-width: thin; scrollbar-color: #67e8f9 #18181b; }
+        .chat-scroll::-webkit-scrollbar { width: 4px; }
+        .chat-scroll::-webkit-scrollbar-thumb { background: #67e8f9; border-radius: 20px; }
+        
+        .message-bubble { max-width: 78%; padding: 14px 20px; border-radius: 28px; position: relative; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+        .mine { background: linear-gradient(135deg, #67e8f9, #22d3ee); color: #111; border-bottom-right-radius: 8px; }
+        .other { background: #27272a; color: white; border-bottom-left-radius: 8px; }
+        
+        .modal { animation: modalPop 0.4s cubic-bezier(0.23, 1, 0.32, 1); }
+        @keyframes modalPop { from { transform: scale(0.8) translateY(40px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+        
+        .glass { background: rgba(255,255,255,0.06); backdrop-filter: blur(24px); border: 1px solid rgba(255,255,255,0.1); }
+        .neon-border { box-shadow: 0 0 0 1px #67e8f9 inset, 0 0 30px rgba(103, 232, 249, 0.5); }
+    </style>
+</head>
+<body class="bg-zinc-950 text-white overflow-hidden h-screen">
+
+    <!-- STORAGE WARNING -->
+    <div id="storageWarning" class="hidden fixed top-0 left-0 right-0 bg-gradient-to-r from-cyan-500 to-purple-600 text-white py-3 px-6 flex items-center gap-3 z-[100]">
+        <i class="fas fa-sparkles"></i>
+        <div>Demo mode — everything saves in your browser. Save as <code class="bg-black/40 px-1.5 py-0.5 rounded">lumina.html</code> for permanent magic ✨</div>
+        <button onclick="this.parentElement.classList.add('hidden')" class="ml-auto text-xs px-5 py-2 rounded-3xl bg-white/20 hover:bg-white/30">Got it</button>
+    </div>
+
+    <!-- LOGIN SCREEN -->
+    <div id="login" class="min-h-screen flex items-center justify-center bg-[radial-gradient(at_center,#18181b_0%,#0a0a0a_100%)]">
+        <div class="w-full max-w-md px-8 py-16 glass rounded-[40px] border border-white/10 shadow-2xl neon-border">
+            <div class="flex flex-col items-center text-center">
+                <div class="relative mb-8">
+                    <div class="orb w-28 h-28 rounded-3xl flex items-center justify-center text-7xl mx-auto">✨</div>
+                    <div class="absolute -inset-6 bg-gradient-to-br from-cyan-400 via-purple-500 to-pink-500 rounded-[40px] opacity-20 blur-3xl"></div>
+                </div>
+                <h1 class="logo-font text-7xl font-bold tracking-[-4px] glow-text">lumina</h1>
+                <p class="text-cyan-400 mt-2 text-2xl font-light tracking-widest">light • connect • shine</p>
+            </div>
+            
+            <div class="mt-14 space-y-8">
+                <div>
+                    <div class="text-xs uppercase tracking-[2px] text-cyan-300 mb-3">YOUR NAME</div>
+                    <input id="nameInput" type="text" placeholder="Zac from Cincinnati" 
+                           class="w-full bg-zinc-900 border border-white/10 focus:border-cyan-400 rounded-3xl px-8 py-7 text-2xl outline-none transition-all">
+                </div>
+                <button onclick="createAccount()" 
+                        class="w-full h-16 bg-gradient-to-r from-cyan-400 via-purple-500 to-pink-500 text-black font-bold text-2xl rounded-3xl active:scale-[0.97] transition-all shadow-xl shadow-purple-500/50">
+                    CREATE MY ACCOUNT ✨
+                </button>
+                <p class="text-center text-zinc-400 text-sm">Your 7-digit Lumina ID is forever yours</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP -->
+    <div id="app" class="hidden h-screen flex flex-col">
+        <div class="flex flex-1 overflow-hidden">
+            <!-- SIDEBAR -->
+            <div class="w-80 bg-zinc-900 border-r border-white/10 flex flex-col">
+                <!-- HEADER -->
+                <div class="px-6 py-6 flex items-center justify-between border-b border-white/10">
+                    <div class="flex items-center gap-3">
+                        <div class="orb w-9 h-9 rounded-2xl flex items-center justify-center text-3xl">✨</div>
+                        <span class="logo-font text-4xl font-bold glow-text text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-purple-400">lumina</span>
+                    </div>
+                    <img id="sidebarAvatar" onclick="showProfileModal()" class="w-11 h-11 rounded-2xl ring-2 ring-cyan-400 cursor-pointer object-cover">
+                </div>
+
+                <!-- STORIES -->
+                <div class="px-6 py-4 border-b border-white/10 overflow-x-auto flex gap-4">
+                    <div class="text-center cursor-pointer" onclick="alert('Add a story to share with friends ✨')">
+                        <div class="w-16 h-16 bg-gradient-to-br from-cyan-400 to-purple-500 rounded-3xl flex items-center justify-center text-4xl ring-4 ring-offset-2 ring-offset-zinc-900 ring-purple-400">✨</div>
+                        <div class="text-xs mt-2 text-cyan-300">You</div>
+                    </div>
+                </div>
+
+                <div class="p-4">
+                    <input id="search" onkeyup="filterLists()" placeholder="Search friends" 
+                           class="w-full bg-zinc-800 border border-white/10 focus:border-cyan-400 rounded-3xl px-6 py-4 outline-none text-sm">
+                </div>
+
+                <div class="px-6 flex border-b border-white/10">
+                    <button onclick="switchTab(0)" id="tab0" class="flex-1 py-4 text-center font-semibold border-b-4 border-cyan-400 text-white">CHATS</button>
+                    <button onclick="switchTab(1)" id="tab1" class="flex-1 py-4 text-center font-medium text-zinc-400">FRIENDS</button>
+                </div>
+
+                <div id="chatsContainer" class="flex-1 overflow-y-auto chat-scroll"></div>
+                <div id="contactsContainer" class="flex-1 overflow-y-auto chat-scroll hidden"></div>
+
+                <div class="p-4 border-t border-white/10">
+                    <button onclick="showAddModal()" class="w-full py-5 bg-zinc-800 hover:bg-zinc-700 border border-cyan-400/30 rounded-3xl text-sm font-medium flex items-center justify-center gap-3">
+                        <i class="fas fa-user-plus text-cyan-400"></i> ADD BY 7-DIGIT CODE
+                    </button>
+                </div>
+            </div>
+
+            <!-- CHAT AREA -->
+            <div class="flex-1 flex flex-col bg-[#0c0c0e]">
+                <div id="chatHeader" class="hidden h-16 border-b border-white/10 px-6 items-center justify-between bg-zinc-900">
+                    <div class="flex items-center gap-4">
+                        <img id="chatAvatar" class="w-10 h-10 rounded-2xl ring-2 ring-cyan-400 object-cover">
+                        <div>
+                            <div id="chatName" class="font-semibold"></div>
+                            <div class="flex items-center gap-2 text-xs text-emerald-400"><div class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div> online now</div>
+                        </div>
+                    </div>
+                    <div class="flex gap-7 text-2xl">
+                        <i onclick="startVoiceCall()" class="fas fa-phone cursor-pointer hover:text-cyan-400 transition"></i>
+                        <i onclick="startVideoCall()" class="fas fa-video cursor-pointer hover:text-cyan-400 transition"></i>
+                        <i onclick="showProfileModal()" class="fas fa-ellipsis-v cursor-pointer hover:text-cyan-400 transition"></i>
+                    </div>
+                </div>
+
+                <div id="messages" class="flex-1 overflow-y-auto chat-scroll p-6 space-y-8 bg-[radial-gradient(#27272a_0.8px,transparent_1px)] [background-size:35px_35px]"></div>
+
+                <!-- INPUT -->
+                <div class="h-20 border-t border-white/10 bg-zinc-900 px-4 flex items-center gap-3">
+                    <button onclick="openCameraModal()" class="w-14 h-14 bg-gradient-to-br from-cyan-400 to-purple-500 rounded-3xl flex items-center justify-center text-4xl active:scale-95 transition shadow-2xl">📸</button>
+                    <div class="flex-1">
+                        <input id="messageInput" type="text" placeholder="Message or snap..." 
+                               class="w-full bg-zinc-800 border border-white/10 focus:border-cyan-400 rounded-3xl py-5 pl-7 outline-none text-lg"
+                               onkeypress="if(event.key==='Enter') sendMessage()">
+                    </div>
+                    <button onclick="sendMessage()" class="w-14 h-14 bg-cyan-400 hover:bg-cyan-300 text-black rounded-3xl flex items-center justify-center text-3xl transition active:scale-95">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CAMERA SNAP -->
+    <div id="cameraModal" class="hidden fixed inset-0 bg-black z-[200] flex flex-col">
+        <div class="p-6 flex justify-between items-center">
+            <button onclick="closeCameraModal()" class="text-4xl">×</button>
+            <div class="text-xl font-bold text-cyan-300">SNAP</div>
+        </div>
+        <div class="flex-1 relative">
+            <video id="cameraFeed" class="w-full h-full object-cover" autoplay playsinline></video>
+            <canvas id="snapCanvas" class="hidden absolute inset-0"></canvas>
+            <div class="absolute bottom-12 left-1/2 -translate-x-1/2 flex gap-12">
+                <button onclick="switchCamera()" class="w-16 h-16 bg-white/20 backdrop-blur-3xl rounded-3xl text-4xl">↻</button>
+                <button onclick="captureSnap()" class="w-28 h-28 bg-white rounded-full flex items-center justify-center border-[7px] border-white shadow-2xl"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CALL SCREEN -->
+    <div id="callScreen" class="hidden fixed inset-0 bg-black z-[300] flex flex-col">
+        <div id="ringingView" class="flex-1 flex flex-col items-center justify-center">
+            <div class="orb w-52 h-52 rounded-3xl flex items-center justify-center text-8xl mx-auto mb-12"></div>
+            <div id="callNameRing" class="text-6xl font-bold"></div>
+            <div class="text-cyan-400 text-3xl mt-3">is calling...</div>
+            <button onclick="endCall()" class="mt-32 w-28 h-28 bg-red-600 rounded-full flex items-center justify-center text-6xl">✕</button>
+        </div>
+        <div id="inCallView" class="hidden flex-1 flex flex-col">
+            <div class="flex-1 relative bg-zinc-950 flex items-center justify-center">
+                <img id="remoteAvatar" class="w-64 h-64 rounded-3xl">
+                <video id="localVideoPreview" class="absolute bottom-8 right-8 w-48 h-64 rounded-3xl object-cover shadow-2xl hidden" autoplay playsinline></video>
+            </div>
+            <div class="h-28 flex items-center justify-center gap-10 bg-gradient-to-t from-black">
+                <button onclick="toggleMute()" id="muteBtn" class="w-20 h-20 bg-white/10 backdrop-blur rounded-3xl text-4xl">🎤</button>
+                <button onclick="endCall()" class="w-20 h-20 bg-red-600 rounded-3xl text-5xl">📞</button>
+                <button onclick="toggleSpeaker()" id="speakerBtn" class="w-20 h-20 bg-white/10 backdrop-blur rounded-3xl text-4xl">🔊</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADD FRIEND MODAL -->
+    <div id="addModal" class="hidden fixed inset-0 bg-black/90 flex items-center justify-center z-[150]">
+        <div class="modal glass w-full max-w-sm rounded-3xl p-10">
+            <h2 class="text-4xl font-bold text-center mb-8">Add Real Friend</h2>
+            <input id="codeInput" maxlength="7" placeholder="1234567" class="w-full text-center text-7xl font-mono bg-transparent border-b-2 border-cyan-400 py-6 outline-none">
+            <div class="mt-12 flex gap-4">
+                <button onclick="closeAddModal()" class="flex-1 py-6 text-zinc-400">Cancel</button>
+                <button onclick="addContactByCode()" class="flex-1 py-6 bg-cyan-400 text-black font-bold rounded-3xl">ADD FRIEND ✨</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PROFILE MODAL -->
+    <div id="profileModal" class="hidden fixed inset-0 bg-black/90 flex items-center justify-center z-[150]">
+        <div class="modal glass w-full max-w-md rounded-3xl p-10 text-center">
+            <img id="profileAvatar" class="w-36 h-36 rounded-3xl mx-auto">
+            <input id="profileName" onblur="saveProfileName()" class="mt-10 text-5xl font-bold bg-transparent text-center outline-none w-full">
+            <div class="flex items-center justify-center gap-3 mt-6">
+                <div id="profileID" class="font-mono text-cyan-400 text-2xl"></div>
+                <button onclick="copyID()" class="text-xs bg-cyan-400/10 text-cyan-400 px-5 py-2 rounded-3xl">COPY &amp; SHARE</button>
+            </div>
+            <button onclick="logout()" class="mt-10 text-red-400">Sign Out</button>
+        </div>
+    </div>
+
+    <!-- PREVIEW MODAL -->
+    <div id="previewModal" class="hidden fixed inset-0 bg-black/95 flex items-center justify-center z-[200]" onclick="if(event.target===this)closePreview()">
+        <div class="max-w-2xl relative">
+            <img id="previewImg" class="max-h-[88vh] rounded-3xl">
+            <video id="previewVideo" class="max-h-[88vh] rounded-3xl hidden" controls></video>
+            <button onclick="closePreview()" class="absolute -top-6 -right-6 bg-black text-4xl w-14 h-14 rounded-3xl flex items-center justify-center">×</button>
+        </div>
+    </div>
+
+    <script>
+        let currentUser = null;
+        let contacts = [];
+        let chats = {};
+        let currentChatId = null;
+        let storageAvailable = true;
+        let replies = ["This is so beautiful ✨","No wayy omg","You're glowing","Love this so much","Insane 🔥","Same here!!"];
+        let currentStream = null;
+        let facingMode = "user";
+
+        function checkStorage(){try{localStorage.setItem("_t","1");localStorage.removeItem("_t");return true}catch(e){return false}}
+
+        function createAccount(){
+            const name = document.getElementById('nameInput').value.trim() || "Zac";
+            const id = String(Math.floor(1000000 + Math.random()*9000000));
+            currentUser = {name, id, avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${name}`};
+            contacts = [];
+            chats = {};
+            saveData();
+            document.getElementById('login').classList.add('hidden');
+            document.getElementById('app').classList.remove('hidden');
+            renderEverything();
+        }
+
+        function loadFromStorage(){
+            if(!storageAvailable) return false;
+            const saved = localStorage.getItem('luminaUser');
+            if(saved){
+                currentUser = JSON.parse(saved);
+                contacts = JSON.parse(localStorage.getItem('luminaContacts')||'[]');
+                chats = JSON.parse(localStorage.getItem('luminaChats')||'{}');
+                return true;
+            }
+            return false;
+        }
+
+        function saveData(){
+            if(!storageAvailable) return;
+            localStorage.setItem('luminaUser', JSON.stringify(currentUser));
+            localStorage.setItem('luminaContacts', JSON.stringify(contacts));
+            localStorage.setItem('luminaChats', JSON.stringify(chats));
+        }
+
+        function renderEverything(){
+            document.getElementById('sidebarAvatar').src = currentUser.avatar;
+            renderChats();
+            renderContacts();
+        }
+
+        function renderChats(){
+            const container = document.getElementById('chatsContainer');
+            container.innerHTML = '';
+            if(Object.keys(chats).length === 0){
+                container.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-center px-8">
+                        <div class="text-8xl mb-6 opacity-40">✨</div>
+                        <div class="text-3xl font-light text-cyan-300">No chats yet</div>
+                        <p class="text-zinc-400 mt-3 max-w-[240px]">Add your first real friend with their 7-digit Lumina code</p>
+                        <button onclick="showAddModal()" class="mt-8 px-8 py-4 bg-cyan-400 text-black font-semibold rounded-3xl flex items-center gap-3">
+                            <i class="fas fa-user-plus"></i> ADD FIRST FRIEND
+                        </button>
+                    </div>`;
+                return;
+            }
+            Object.keys(chats).sort((a,b)=>(chats[b][chats[b].length-1]?.time||0)-(chats[a][chats[a].length-1]?.time||0)).forEach(id=>{
+                const contact = contacts.find(c=>c.id===id)||{name:'Unknown',avatar:''};
+                const last = chats[id][chats[id].length-1];
+                const div = document.createElement('div');
+                div.className = `px-6 py-5 flex gap-4 hover:bg-white/5 cursor-pointer transition-all ${currentChatId===id?'bg-white/5':''}`;
+                div.innerHTML = `
+                    <img src="${contact.avatar}" class="w-14 h-14 rounded-2xl ring-2 ring-offset-2 ring-offset-zinc-900 ring-cyan-400/50">
+                    <div class="flex-1">
+                        <div class="flex justify-between"><div class="font-semibold">${contact.name}</div><div class="text-xs text-zinc-400">${last?formatTime(last.time):''}</div></div>
+                        <div class="text-sm text-zinc-400 truncate">${last? (last.content|| (last.type==='image'?'📸 Snap sent':'🎥 Video')) : ''}</div>
+                    </div>
+                `;
+                div.onclick = ()=>openChat(id);
+                container.appendChild(div);
+            });
+        }
+
+        function renderContacts(){
+            const container = document.getElementById('contactsContainer');
+            container.innerHTML = '';
+            if(contacts.length === 0){
+                container.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-center px-8">
+                        <div class="text-8xl mb-6 opacity-40">👥</div>
+                        <div class="text-3xl font-light text-cyan-300">No friends yet</div>
+                        <p class="text-zinc-400 mt-3 max-w-[240px]">Add real people with their Lumina code</p>
+                        <button onclick="showAddModal()" class="mt-8 px-8 py-4 bg-cyan-400 text-black font-semibold rounded-3xl flex items-center gap-3">
+                            <i class="fas fa-user-plus"></i> ADD FIRST FRIEND
+                        </button>
+                    </div>`;
+                return;
+            }
+            contacts.forEach(c=>{
+                const div = document.createElement('div');
+                div.className = 'px-6 py-5 flex gap-4 hover:bg-white/5 cursor-pointer';
+                div.innerHTML = `<img src="${c.avatar}" class="w-14 h-14 rounded-2xl"><div><div class="font-medium">${c.name}</div><div class="text-xs text-zinc-400">${c.id}</div></div>`;
+                div.onclick = ()=>openChat(c.id);
+                container.appendChild(div);
+            });
+        }
+
+        function switchTab(n){
+            document.getElementById('chatsContainer').classList.toggle('hidden', n!==0);
+            document.getElementById('contactsContainer').classList.toggle('hidden', n!==1);
+        }
+
+        function openChat(id){
+            currentChatId = id;
+            const contact = contacts.find(c=>c.id===id);
+            if(!contact) return;
+            document.getElementById('chatHeader').classList.remove('hidden');
+            document.getElementById('chatAvatar').src = contact.avatar;
+            document.getElementById('chatName').textContent = contact.name;
+            renderMessages();
+            renderChats();
+        }
+
+        function renderMessages(){
+            const container = document.getElementById('messages');
+            container.innerHTML = '';
+            (chats[currentChatId]||[]).forEach(m=>{
+                const div = document.createElement('div');
+                div.className = `flex ${m.mine?'justify-end':'justify-start'}`;
+                let inner = m.type==='text' ? 
+                    `<div class="message-bubble ${m.mine?'mine':'other'}">${m.content}</div>` :
+                    `<img onclick="previewMedia('${m.mediaUrl}','image')" src="${m.mediaUrl}" class="max-w-[300px] rounded-3xl cursor-pointer shadow-xl">`;
+                div.innerHTML = `<div>${inner}</div>`;
+                container.appendChild(div);
+            });
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function formatTime(ts){if(!ts)return'';const d=new Date(ts);return d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});}
+
+        function sendMessage(){
+            const input = document.getElementById('messageInput');
+            const text = input.value.trim();
+            if(!text||!currentChatId)return;
+            const msg = {id:Date.now(),mine:true,type:'text',content:text,time:Date.now()};
+            if(!chats[currentChatId])chats[currentChatId]=[];
+            chats[currentChatId].push(msg);
+            saveData();
+            renderMessages();
+            renderChats();
+            input.value='';
+            setTimeout(fakeReply,750);
+        }
+
+        function fakeReply(){
+            if(!currentChatId)return;
+            const msg = {id:Date.now(),mine:false,type:'text',content:replies[Math.floor(Math.random()*replies.length)],time:Date.now()};
+            chats[currentChatId].push(msg);
+            saveData();
+            renderMessages();
+            renderChats();
+        }
+
+        function openCameraModal(){
+            if(!currentChatId){alert("Open a chat first ✨");return;}
+            document.getElementById('cameraModal').classList.remove('hidden');
+            startCamera();
+        }
+
+        async function startCamera(){
+            try{
+                if(currentStream)currentStream.getTracks().forEach(t=>t.stop());
+                currentStream = await navigator.mediaDevices.getUserMedia({video:{facingMode}});
+                document.getElementById('cameraFeed').srcObject = currentStream;
+            }catch(e){alert("Please allow camera ✨");closeCameraModal();}
+        }
+
+        function closeCameraModal(){
+            document.getElementById('cameraModal').classList.add('hidden');
+            if(currentStream){currentStream.getTracks().forEach(t=>t.stop());currentStream=null;}
+        }
+
+        function switchCamera(){
+            facingMode = facingMode==="user"?"environment":"user";
+            startCamera();
+        }
+
+        function captureSnap(){
+            const video = document.getElementById('cameraFeed');
+            const canvas = document.getElementById('snapCanvas');
+            canvas.width = video.videoWidth||1280; canvas.height = video.videoHeight||720;
+            canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+            const url = canvas.toDataURL('image/jpeg',0.95);
+            closeCameraModal();
+            const msg = {id:Date.now(),mine:true,type:'image',mediaUrl:url,time:Date.now()};
+            if(!chats[currentChatId])chats[currentChatId]=[];
+            chats[currentChatId].push(msg);
+            saveData();
+            renderMessages();
+            renderChats();
+        }
+
+        function startVoiceCall(){isVideoCall=false;startCall();}
+        function startVideoCall(){isVideoCall=true;startCall();}
+        let isVideoCall = false;
+
+        function startCall(){
+            const contact = contacts.find(c=>c.id===currentChatId);
+            if(!contact) return;
+            document.getElementById('callScreen').classList.remove('hidden');
+            document.getElementById('ringingView').classList.remove('hidden');
+            document.getElementById('callNameRing').textContent = contact.name;
+            setTimeout(()=>{
+                document.getElementById('ringingView').classList.add('hidden');
+                document.getElementById('inCallView').classList.remove('hidden');
+                if(isVideoCall)document.getElementById('localVideoPreview').classList.remove('hidden');
+            },1600);
+        }
+
+        function endCall(){
+            document.getElementById('callScreen').classList.add('hidden');
+            document.getElementById('inCallView').classList.add('hidden');
+            document.getElementById('localVideoPreview').classList.add('hidden');
+        }
+
+        function toggleMute(){}
+        function toggleSpeaker(){}
+
+        function previewMedia(url,type){
+            const m = document.getElementById('previewModal');
+            document.getElementById('previewImg').style.display = type==='image'?'block':'none';
+            document.getElementById('previewVideo').style.display = type==='video'?'block':'none';
+            if(type==='image')document.getElementById('previewImg').src=url;
+            else document.getElementById('previewVideo').src=url;
+            m.classList.remove('hidden');
+        }
+        function closePreview(){document.getElementById('previewModal').classList.add('hidden');}
+
+        function showAddModal(){document.getElementById('addModal').classList.remove('hidden');}
+        function closeAddModal(){document.getElementById('addModal').classList.add('hidden');}
+
+        function addContactByCode(){
+            let code = document.getElementById('codeInput').value.trim();
+            if(code.length!==7) return alert("Must be exactly 7 digits ✨");
+            if(contacts.find(c=>c.id===code)) return alert("Already added!");
+            const name = prompt("Friend's display name?", "Real Friend") || "Friend " + code.slice(-3);
+            const newContact = {id:code, name, avatar:`https://api.dicebear.com/7.x/avataaars/svg?seed=${name}`};
+            contacts.push(newContact);
+            chats[code] = [];
+            saveData();
+            renderContacts();
+            renderChats();
+            closeAddModal();
+            openChat(code);
+        }
+
+        function showProfileModal(){
+            document.getElementById('profileAvatar').src = currentUser.avatar;
+            document.getElementById('profileName').value = currentUser.name;
+            document.getElementById('profileID').textContent = currentUser.id;
+            document.getElementById('profileModal').classList.remove('hidden');
+        }
+        function saveProfileName(){
+            const newName = document.getElementById('profileName').value.trim();
+            if(newName&&newName!==currentUser.name){
+                currentUser.name = newName;
+                currentUser.avatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${newName}`;
+                saveData();
+                renderEverything();
+            }
+        }
+        function copyID(){
+            navigator.clipboard.writeText(currentUser.id);
+            alert(`✅ Copied! Share your code ${currentUser.id} with real friends`);
+        }
+        function logout(){if(confirm("Sign out of Lumina?"))location.reload();}
+        function filterLists(){renderChats();renderContacts();}
+
+        window.onload = ()=>{
+            storageAvailable = checkStorage();
+            if(!storageAvailable) document.getElementById('storageWarning').classList.remove('hidden');
+            if(loadFromStorage()){
+                document.getElementById('login').classList.add('hidden');
+                document.getElementById('app').classList.remove('hidden');
+                renderEverything();
+            }
+        };
+    </script>
+</body>
+</html>
